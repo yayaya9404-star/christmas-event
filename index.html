@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>산타 잡기 AR (예시)</title>
+<title>산타의 크리스마스 준비 (예시)</title>
 <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.5/aframe/build/aframe-ar.js"></script>
 <style>
@@ -11,9 +11,7 @@
   body { margin: 0; overflow: hidden; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
   .ui { position: fixed; z-index: 1000; left: 0; right: 0; pointer-events: none; }
   .ui * { pointer-events: auto; }
-  #status {
-    top: 14px; display: flex; justify-content: center;
-  }
+  #status { top: 14px; display: flex; justify-content: center; }
   #status span {
     background: rgba(20, 60, 40, .85); color: #fff; padding: 10px 18px; border-radius: 999px;
     font-size: 15px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.25);
@@ -25,7 +23,7 @@
     font-family: inherit; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.3);
   }
   #catchBtn { background: #d62828; color: #fff; display: none; animation: pulse 1s infinite; }
-  #boardBtn { background: #fff; color: #1d4d33; font-size: 15px; padding: 10px 18px; }
+  #homeBtn { background: #fff; color: #1d4d33; font-size: 15px; padding: 10px 18px; }
   @keyframes pulse { 50% { transform: scale(1.07); } }
 
   .modal {
@@ -40,66 +38,96 @@
   .card h2 { margin: 6px 0 8px; color: #b3122a; font-size: 24px; }
   .card p { margin: 0 0 16px; color: #444; font-size: 15px; line-height: 1.5; }
   .card .btn { background: #1d6b45; color: #fff; font-size: 16px; }
+  .card input {
+    width: 100%; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 2px solid #d9cbb3;
+    margin-bottom: 14px; font-family: inherit; text-align: center;
+  }
   .pop { animation: pop .5s ease-out; }
   @keyframes pop { 0% { transform: scale(.3) rotate(-20deg); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 
-  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 18px; }
-  .slot {
-    aspect-ratio: 1; border-radius: 14px; border: 2px dashed #c9b9a0; background: #f3ead9;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-size: 11px; color: #9a8a70; gap: 2px;
+  /* ===== 홈: 산타 + 말풍선 + 준비물 6칸 ===== */
+  #home {
+    position: fixed; inset: 0; z-index: 1500; overflow-y: auto;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(255,255,255,.9) 0 2px, transparent 3px) 0 0/46px 46px,
+      radial-gradient(circle at 70% 60%, rgba(255,255,255,.7) 0 1.5px, transparent 3px) 0 0/34px 34px,
+      linear-gradient(#bfe0f5 0%, #e6f3fb 58%, #ffffff 58.2%, #f2f7fb 100%);
+    display: none; flex-direction: column; align-items: center; padding: 18px 16px 26px;
   }
-  .slot .ico { font-size: 26px; filter: grayscale(1) opacity(.35); }
-  .slot.got { border: 2px solid #d62828; background: #fff; color: #b3122a; font-weight: 800; }
-  .slot.got .ico { filter: none; }
-  .slot svg { width: 44px; height: 44px; }
-
-  #intro .card { border-color: #1d6b45; }
-  #intro ol { text-align: left; color: #333; font-size: 15px; line-height: 1.7; padding-left: 22px; margin: 0 0 16px; }
+  #home.show { display: flex; }
+  #home h1 {
+    margin: 4px 0 0; font-size: 22px; color: #1d6b45; background: #fffaf2; padding: 8px 18px;
+    border-radius: 14px; border: 3px solid #d62828; box-shadow: 0 4px 0 #b3122a;
+  }
+  .stage { position: relative; width: 100%; max-width: 420px; height: 330px; margin-top: 8px; }
+  .stage .santa { position: absolute; left: 0; bottom: 0; width: 58%; transition: transform .3s; }
+  .stage .santa.happy { animation: hop .6s ease-in-out 3; }
+  @keyframes hop { 50% { transform: translateY(-16px) rotate(-3deg); } }
+  .bubble {
+    position: absolute; right: 0; top: 10px; width: 52%; background: #fff; border: 3px solid #3b2622;
+    border-radius: 18px; padding: 12px 12px; font-size: 15px; line-height: 1.45; font-weight: 700; color: #3b2622;
+    box-shadow: 0 4px 0 rgba(59,38,34,.25); word-break: keep-all;
+  }
+  .bubble::after {
+    content: ""; position: absolute; left: -16px; bottom: 26px; width: 22px; height: 22px; background: #fff;
+    border-left: 3px solid #3b2622; border-bottom: 3px solid #3b2622; transform: rotate(45deg) skew(10deg, 10deg);
+  }
+  .bubble b { color: #c81d2e; }
+  .progress { font-size: 13px; color: #1d6b45; font-weight: 800; margin: 6px 0 8px; }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 420px; }
+  .slot {
+    background: rgba(255,255,255,.85); border: 3px dashed #9fb8c8; border-radius: 18px; padding: 8px 4px 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; font-weight: 800; color: #8aa0ae;
+  }
+  .slot svg { width: 64px; height: 64px; filter: grayscale(1) brightness(1.6) opacity(.45); }
+  .slot.got { border: 3px solid #d62828; background: #fff; color: #b3122a; box-shadow: 0 4px 0 rgba(179,18,42,.25); }
+  .slot.got svg { filter: none; }
+  .slot.new { animation: pop .6s ease-out; }
+  #home .actions { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  #home .go { background: #d62828; color: #fff; }
+  #home .small { font-size: 12px; color: #7a8a95; background: none; border: 0; text-decoration: underline; }
 </style>
 </head>
 <body>
 
-<!-- 상단 상태 -->
 <div id="status" class="ui"><span id="statusText">📷 마커 카드를 비춰 주세요</span></div>
-
-<!-- 하단 버튼 -->
 <div id="bottom" class="ui">
-  <button id="catchBtn" class="btn">🎅 산타 잡기!</button>
-  <button id="boardBtn" class="btn">📋 내 스티커판</button>
+  <button id="catchBtn" class="btn">✨ 잡기!</button>
+  <button id="homeBtn" class="btn">🎅 산타에게 돌아가기</button>
 </div>
 
-<!-- 시작 안내 -->
-<div id="intro" class="modal show">
+<!-- 이름 입력 (실제 버전에서는 아이디 로그인) -->
+<div id="login" class="modal show">
   <div class="card">
-    <h2>🎄 산타를 잡아라!</h2>
-    <ol>
-      <li>카메라 권한을 <b>허용</b>해 주세요.</li>
-      <li>선생님이 가리킨 <b>마커 카드</b>를 비춰요.</li>
-      <li>산타가 나타나면 <b>산타를 터치</b>하거나 <b>잡기 버튼</b>을 눌러요!</li>
-    </ol>
-    <button class="btn" onclick="closeModal('intro')">시작하기</button>
+    <h2>🎄 산타를 도와줘!</h2>
+    <p>이름을 입력해 주세요<br><span style="font-size:12px;color:#999">(실제 버전에서는 회원 아이디로 들어와요)</span></p>
+    <input id="nameInput" placeholder="예: 김다슬" maxlength="10">
+    <button class="btn" onclick="doLogin()">들어가기</button>
+  </div>
+</div>
+
+<!-- 홈 화면 -->
+<div id="home">
+  <h1>🎅 산타의 크리스마스 준비</h1>
+  <div class="stage">
+    <img class="santa" id="santaImg" src="santa_cartoon.svg" alt="산타">
+    <div class="bubble" id="bubble"></div>
+  </div>
+  <div class="progress" id="progress"></div>
+  <div class="slots" id="slots"></div>
+  <div class="actions">
+    <button class="btn go" onclick="goCamera()">📷 준비물 잡으러 가기</button>
+    <button class="small" onclick="resetDemo()">예시 초기화</button>
   </div>
 </div>
 
 <!-- 잡았다! -->
 <div id="caught" class="modal">
   <div class="card">
-    <div id="caughtSticker" style="width:120px;height:120px;margin:0 auto"></div>
-    <h2>산타를 잡았다!</h2>
-    <p>스티커판에 산타 스티커가 붙었어요 🎉</p>
-    <button class="btn" onclick="closeModal('caught'); openBoard();">스티커판 보기</button>
-  </div>
-</div>
-
-<!-- 스티커판 -->
-<div id="boardModal" class="modal">
-  <div class="card">
-    <h2>📋 내 스티커판</h2>
-    <p id="boardCount"></p>
-    <div class="board" id="board"></div>
-    <button class="btn" onclick="closeModal('boardModal')">닫기</button>
-    <div style="margin-top:12px"><a href="#" onclick="resetDemo();return false;" style="font-size:12px;color:#999">예시 초기화</a></div>
+    <div id="caughtIcon" style="width:110px;height:110px;margin:0 auto"></div>
+    <h2 id="caughtTitle"></h2>
+    <p>산타에게 전해 줬어요 🎉</p>
+    <button class="btn" onclick="closeModal('caught'); showHome(lastCaught);">산타에게 가기</button>
   </div>
 </div>
 
@@ -115,8 +143,8 @@
   <a-entity light="type: directional; intensity: 0.7" position="1 3 2"></a-entity>
 
   <a-marker id="santaMarker" type="pattern" url="santa.patt" emitevents="true" smooth="true" smoothCount="5">
-    <!-- 바닥 그림자 -->
-    <a-circle radius="0.45" rotation="-90 0 0" position="0 0.01 0" color="#000" opacity="0.25"></a-circle>
+    <!-- 벽·칠판에 붙인 카드용: 산타가 카드 앞에 똑바로 서 보이도록 세움 -->
+    <a-entity rotation="-90 0 0" position="0 0.15 0.85">
 
     <!-- 산타 (전체가 둥실둥실) -->
     <a-entity id="santa" class="clickable"
@@ -181,121 +209,173 @@
       <a-octahedron radius="0.04" position="-0.7 0.9 0.2" color="#ffe066"></a-octahedron>
       <a-octahedron radius="0.035" position="0.1 1.7 -0.5" color="#ffffff"></a-octahedron>
     </a-entity>
+    </a-entity>
   </a-marker>
 
   <a-entity camera></a-entity>
 </a-scene>
 
 <script>
-// ===== 아이템 (예시에서는 산타만 잡을 수 있음) =====
+// ===== 준비물 6개 (예시에서는 마커 하나로 순서대로 받음) =====
+const ICONS = {
+  sleigh: `<svg viewBox="0 0 100 100"><g stroke="#3b2622" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M14 70 L86 70 Q94 70 92 62" fill="none" stroke="#f5b731" stroke-width="6"/>
+    <path d="M20 30 Q14 60 30 62 L78 62 Q88 62 88 46 L88 38 L40 38 Q36 26 20 30 Z" fill="#e14040"/>
+    <path d="M30 62 L28 70 M74 62 L76 70" stroke="#f5b731" stroke-width="5"/>
+    <path d="M44 46 Q56 52 70 46" fill="none" stroke="#f5b731" stroke-width="4"/></g></svg>`,
+  rudolph: `<svg viewBox="0 0 100 100"><g stroke="#3b2622" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M34 34 Q24 22 20 10 M27 22 L14 20 M66 34 Q76 22 80 10 M73 22 L86 20" fill="none" stroke="#8a5a32" stroke-width="6"/>
+    <ellipse cx="50" cy="58" rx="24" ry="28" fill="#b47a45"/>
+    <ellipse cx="25" cy="42" rx="9" ry="6" fill="#b47a45" transform="rotate(-25 25 42)"/>
+    <ellipse cx="75" cy="42" rx="9" ry="6" fill="#b47a45" transform="rotate(25 75 42)"/>
+    <ellipse cx="50" cy="72" rx="14" ry="11" fill="#e8c9a0"/>
+    <circle cx="50" cy="70" r="8" fill="#e8342f"/></g>
+    <circle cx="41" cy="52" r="3.5" fill="#3b2622"/><circle cx="59" cy="52" r="3.5" fill="#3b2622"/></svg>`,
+  gift: `<svg viewBox="0 0 100 100"><g stroke="#3b2622" stroke-width="4" stroke-linejoin="round">
+    <rect x="20" y="42" width="60" height="44" rx="4" fill="#3a9a5b"/>
+    <rect x="14" y="30" width="72" height="16" rx="4" fill="#4cb36c"/>
+    <rect x="44" y="30" width="12" height="56" fill="#f5c542"/>
+    <path d="M50 30 Q30 10 26 24 Q24 32 50 30 Q70 10 74 24 Q76 32 50 30 Z" fill="#e14040"/></g></svg>`,
+  map: `<svg viewBox="0 0 100 100"><g stroke="#3b2622" stroke-width="4" stroke-linejoin="round">
+    <path d="M12 24 L36 16 L64 24 L88 16 L88 78 L64 86 L36 78 L12 86 Z" fill="#f6e3b4"/>
+    <path d="M36 16 L36 78 M64 24 L64 86" fill="none" stroke-width="3"/></g>
+    <path d="M22 70 Q34 56 46 62 Q60 70 66 52 Q70 40 78 36" fill="none" stroke="#e14040" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round"/>
+    <path d="M78 26 l3 6 6 1 -4.5 4.5 1 6 -5.5 -3 -5.5 3 1 -6 -4.5 -4.5 6 -1 Z" fill="#e14040" stroke="#3b2622" stroke-width="2"/></svg>`,
+  bell: `<svg viewBox="0 0 100 100"><g stroke="#3b2622" stroke-width="4" stroke-linejoin="round">
+    <path d="M50 22 Q26 24 26 52 L22 70 L78 70 L74 52 Q74 24 50 22 Z" fill="#f5c542"/>
+    <circle cx="50" cy="76" r="8" fill="#d9a21b"/>
+    <path d="M50 22 Q34 6 30 16 Q28 24 50 22 Q66 6 70 16 Q72 24 50 22 Z" fill="#e14040"/></g>
+    <path d="M36 36 Q34 48 36 58" stroke="#fff6cf" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`,
+  lantern: `<svg viewBox="0 0 100 100"><g stroke="#3b2622" stroke-width="4" stroke-linejoin="round">
+    <path d="M40 18 Q50 6 60 18" fill="none"/>
+    <rect x="32" y="18" width="36" height="10" rx="3" fill="#3a9a5b"/>
+    <rect x="30" y="28" width="40" height="46" rx="6" fill="#ffe79a"/>
+    <rect x="32" y="74" width="36" height="10" rx="3" fill="#3a9a5b"/>
+    <path d="M50 38 Q60 50 50 62 Q40 50 50 38 Z" fill="#f59e2b" stroke-width="3"/></g></svg>`,
+};
 const ITEMS = [
-  { id: 'tree',     name: '트리',     ico: '🎄' },
-  { id: 'gift',     name: '선물상자', ico: '🎁' },
-  { id: 'snowman',  name: '눈사람',   ico: '⛄' },
-  { id: 'rudolph1', name: '루돌프1',  ico: '🦌' },
-  { id: 'rudolph2', name: '루돌프2',  ico: '🦌' },
-  { id: 'sleigh',   name: '썰매',     ico: '🛷' },
-  { id: 'santa',    name: '산타',     ico: '🎅' },
-  { id: 'star',     name: '황금별',   ico: '⭐' },
+  { id: 'sleigh',  name: '썰매' },
+  { id: 'rudolph', name: '루돌프' },
+  { id: 'gift',    name: '선물상자' },
+  { id: 'map',     name: '집 지도' },
+  { id: 'bell',    name: '썰매 방울' },
+  { id: 'lantern', name: '랜턴' },
 ];
-const KEY = 'xmas_ar_demo';
-
-// 오리지널 산타 스티커 (SVG)
-const SANTA_SVG = `
-<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="50" cy="50" r="48" fill="#fff" stroke="#d62828" stroke-width="4"/>
-  <path d="M22 44 Q50 4 80 30 L74 44 Z" fill="#d62828"/>
-  <circle cx="82" cy="28" r="7" fill="#fff" stroke="#eee"/>
-  <rect x="20" y="40" width="60" height="11" rx="5.5" fill="#fff" stroke="#eee"/>
-  <circle cx="50" cy="60" r="17" fill="#f7cfae"/>
-  <circle cx="43" cy="57" r="2.6" fill="#222"/><circle cx="57" cy="57" r="2.6" fill="#222"/>
-  <circle cx="38" cy="63" r="3.5" fill="#f28b82"/><circle cx="62" cy="63" r="3.5" fill="#f28b82"/>
-  <path d="M30 64 Q50 100 70 64 Q60 72 50 70 Q40 72 30 64 Z" fill="#fff" stroke="#eee"/>
-  <circle cx="50" cy="63" r="4" fill="#e8746a"/>
-</svg>`;
+const KEY = 'xmas_ar_demo2';
+let lastCaught = null;
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
-
 function closeModal(id) { document.getElementById(id).classList.remove('show'); }
 function openModal(id) {
-  const m = document.getElementById(id);
-  m.classList.add('show');
+  const m = document.getElementById(id); m.classList.add('show');
   const c = m.querySelector('.card'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
 }
 
-function openBoard() {
-  const got = load();
-  const board = document.getElementById('board');
-  board.innerHTML = ITEMS.map(it => {
-    const has = !!got[it.id];
-    const inner = has && it.id === 'santa' ? SANTA_SVG : `<span class="ico">${it.ico}</span>`;
-    return `<div class="slot ${has ? 'got' : ''}">${inner}<span>${has ? it.name : '?'}</span></div>`;
-  }).join('');
-  const n = ITEMS.filter(it => got[it.id]).length;
-  document.getElementById('boardCount').textContent = `${n} / ${ITEMS.length}개 모았어요`;
-  openModal('boardModal');
+// 받침 여부에 따라 "다슬아 / 지우야"
+function hasBatchim(word) {
+  const c = word.charCodeAt(word.length - 1);
+  return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0;
 }
-document.getElementById('boardBtn').onclick = openBoard;
+function callName(full) {
+  const n = full.length >= 3 ? full.slice(1) : full;   // 김다슬 → 다슬
+  return n + (hasBatchim(n) ? '아' : '야');
+}
+function shortName(full) { return full.length >= 3 ? full.slice(1) : full; }
+function nameWithI(full) { const n = shortName(full); return hasBatchim(n) ? n + '이' : n; } // 다슬이 / 지우
 
-function resetDemo() {
-  save({});
-  const santa = document.getElementById('santa');
-  santa.setAttribute('scale', '1 1 1');
-  santa.setAttribute('visible', true);
-  caughtNow = false;
-  openBoard();
+function bubbleText(n, name) {
+  const who = nameWithI(name);
+  if (n === 0) return `${who}한테 선물 주러 가야 하는데… <b>준비물이 하나도 없어!</b> 😢<br>도와줄 수 있어?`;
+  if (n === 1) return `우와, 고마워! 🙌<br>아직 <b>${6 - n}개</b>가 더 필요해!`;
+  if (n === 2) return `점점 준비가 되고 있어!<br>남은 준비물 <b>${6 - n}개</b>, 같이 찾자!`;
+  if (n === 3) return `벌써 절반이야! 🎄<br>${who}네 집 가는 길이 보이기 시작했어!`;
+  if (n === 4) return `거의 다 왔어!<br><b>2개</b>만 더 있으면 출발할 수 있어!`;
+  if (n === 5) return `마지막 <b>하나</b>만 있으면 돼!<br>두근두근… 🦌`;
+  return `다 모았다!! 🎉<br>${callName(name)}, <b>메리 크리스마스!</b> 🎁<br>곧 선물 들고 갈게!`;
 }
+
+function showHome(newId) {
+  const got = load();
+  const name = got._name || '친구';
+  const n = ITEMS.filter(it => got[it.id]).length;
+  document.getElementById('bubble').innerHTML = bubbleText(n, name);
+  document.getElementById('progress').textContent = `준비물 ${n} / ${ITEMS.length}`;
+  document.getElementById('slots').innerHTML = ITEMS.map(it => {
+    const has = !!got[it.id];
+    return `<div class="slot ${has ? 'got' : ''} ${it.id === newId ? 'new' : ''}">${ICONS[it.id]}<span>${has ? it.name : '?'}</span></div>`;
+  }).join('');
+  const s = document.getElementById('santaImg');
+  s.classList.remove('happy'); void s.offsetWidth;
+  if (newId || n === ITEMS.length) s.classList.add('happy');
+  document.getElementById('home').classList.add('show');
+}
+function goCamera() {
+  document.getElementById('home').classList.remove('show');
+  resetMarkerModel();
+}
+document.getElementById('homeBtn').onclick = () => showHome();
+
+function doLogin() {
+  const v = document.getElementById('nameInput').value.trim();
+  if (!v) { document.getElementById('nameInput').focus(); return; }
+  const got = load(); got._name = v; save(got);
+  closeModal('login'); showHome();
+}
+function resetDemo() { save({ _name: load()._name }); showHome(); }
 
 // ===== 마커 인식 =====
 const statusBox = document.getElementById('status');
 const statusText = document.getElementById('statusText');
 const catchBtn = document.getElementById('catchBtn');
-let caughtNow = false;
+let catching = false;
 
 const marker = document.getElementById('santaMarker');
 marker.addEventListener('markerFound', () => {
-  if (caughtNow) return;
+  if (catching) return;
   statusBox.classList.add('found');
-  statusText.textContent = '🎅 산타 발견! 터치해서 잡아요';
+  statusText.textContent = '✨ 발견! 터치해서 잡아요';
   catchBtn.style.display = 'block';
 });
 marker.addEventListener('markerLost', () => {
   statusBox.classList.remove('found');
-  statusText.textContent = caughtNow ? '✅ 잡기 완료!' : '📷 마커 카드를 비춰 주세요';
+  statusText.textContent = '📷 마커 카드를 비춰 주세요';
   catchBtn.style.display = 'none';
 });
 
-// ===== 잡기 =====
-function catchSanta() {
-  if (caughtNow) return;
-  caughtNow = true;
+function resetMarkerModel() {
+  const m = document.getElementById('santa');
+  m.removeAttribute('animation__spin'); m.removeAttribute('animation__shrink');
+  m.setAttribute('scale', '1 1 1'); m.setAttribute('rotation', '0 0 0'); m.setAttribute('visible', true);
+  catching = false;
+}
+
+function catchIt() {
+  if (catching) return;
+  const got = load();
+  const next = ITEMS.find(it => !got[it.id]);
+  if (!next) { showHome(); return; }
+  catching = true;
   catchBtn.style.display = 'none';
   statusText.textContent = '✨ 잡는 중...';
   if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
-
-  const santa = document.getElementById('santa');
-  santa.removeAttribute('animation__bob');
-  santa.setAttribute('animation__spin', 'property: rotation; to: 0 1080 0; dur: 900; easing: easeInCubic');
-  santa.setAttribute('animation__shrink', 'property: scale; to: 0.01 0.01 0.01; dur: 900; easing: easeInBack');
-
+  const m = document.getElementById('santa');
+  m.setAttribute('animation__spin', 'property: rotation; to: 0 1080 0; dur: 900; easing: easeInCubic');
+  m.setAttribute('animation__shrink', 'property: scale; to: 0.01 0.01 0.01; dur: 900; easing: easeInBack');
   setTimeout(() => {
-    santa.setAttribute('visible', false);
-    const got = load(); got.santa = Date.now(); save(got);
-    document.getElementById('caughtSticker').innerHTML = SANTA_SVG;
-    statusText.textContent = '✅ 잡기 완료!';
+    m.setAttribute('visible', false);
+    got[next.id] = Date.now(); save(got);
+    lastCaught = next.id;
+    document.getElementById('caughtIcon').innerHTML = ICONS[next.id];
+    document.getElementById('caughtTitle').textContent = `${next.name} 획득!`;
     openModal('caught');
   }, 950);
 }
-catchBtn.onclick = catchSanta;
-document.getElementById('santa').addEventListener('click', catchSanta);
+catchBtn.onclick = catchIt;
+document.getElementById('santa').addEventListener('click', catchIt);
 
-// 이미 잡았던 경우
-if (load().santa) {
-  document.getElementById('santa').setAttribute('visible', false);
-  caughtNow = true;
-  statusText.textContent = '✅ 산타는 이미 잡았어요 (스티커판에서 초기화 가능)';
-}
+// 이미 이름이 있으면 바로 홈으로
+if (load()._name) { closeModal('login'); showHome(); }
 </script>
 </body>
 </html>
