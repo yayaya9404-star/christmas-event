@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>산타 잡기 AR (예시)</title>
+<script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.5/aframe/build/aframe-ar.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; overflow: hidden; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  .ui { position: fixed; z-index: 1000; left: 0; right: 0; pointer-events: none; }
+  .ui * { pointer-events: auto; }
+  #status {
+    top: 14px; display: flex; justify-content: center;
+  }
+  #status span {
+    background: rgba(20, 60, 40, .85); color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 15px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  }
+  #status.found span { background: rgba(200, 30, 45, .92); }
+  #bottom { bottom: 22px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .btn {
+    border: 0; border-radius: 16px; padding: 14px 26px; font-size: 18px; font-weight: 800;
+    font-family: inherit; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.3);
+  }
+  #catchBtn { background: #d62828; color: #fff; display: none; animation: pulse 1s infinite; }
+  #boardBtn { background: #fff; color: #1d4d33; font-size: 15px; padding: 10px 18px; }
+  @keyframes pulse { 50% { transform: scale(1.07); } }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.55);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal.show { display: flex; }
+  .card {
+    background: #fffaf2; border-radius: 22px; padding: 24px 20px; width: 100%; max-width: 380px;
+    text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); border: 4px solid #d62828;
+  }
+  .card h2 { margin: 6px 0 8px; color: #b3122a; font-size: 24px; }
+  .card p { margin: 0 0 16px; color: #444; font-size: 15px; line-height: 1.5; }
+  .card .btn { background: #1d6b45; color: #fff; font-size: 16px; }
+  .pop { animation: pop .5s ease-out; }
+  @keyframes pop { 0% { transform: scale(.3) rotate(-20deg); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 18px; }
+  .slot {
+    aspect-ratio: 1; border-radius: 14px; border: 2px dashed #c9b9a0; background: #f3ead9;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 11px; color: #9a8a70; gap: 2px;
+  }
+  .slot .ico { font-size: 26px; filter: grayscale(1) opacity(.35); }
+  .slot.got { border: 2px solid #d62828; background: #fff; color: #b3122a; font-weight: 800; }
+  .slot.got .ico { filter: none; }
+  .slot svg { width: 44px; height: 44px; }
+
+  #intro .card { border-color: #1d6b45; }
+  #intro ol { text-align: left; color: #333; font-size: 15px; line-height: 1.7; padding-left: 22px; margin: 0 0 16px; }
+</style>
+</head>
+<body>
+
+<!-- 상단 상태 -->
+<div id="status" class="ui"><span id="statusText">📷 마커 카드를 비춰 주세요</span></div>
+
+<!-- 하단 버튼 -->
+<div id="bottom" class="ui">
+  <button id="catchBtn" class="btn">🎅 산타 잡기!</button>
+  <button id="boardBtn" class="btn">📋 내 스티커판</button>
+</div>
+
+<!-- 시작 안내 -->
+<div id="intro" class="modal show">
+  <div class="card">
+    <h2>🎄 산타를 잡아라!</h2>
+    <ol>
+      <li>카메라 권한을 <b>허용</b>해 주세요.</li>
+      <li>선생님이 가리킨 <b>마커 카드</b>를 비춰요.</li>
+      <li>산타가 나타나면 <b>산타를 터치</b>하거나 <b>잡기 버튼</b>을 눌러요!</li>
+    </ol>
+    <button class="btn" onclick="closeModal('intro')">시작하기</button>
+  </div>
+</div>
+
+<!-- 잡았다! -->
+<div id="caught" class="modal">
+  <div class="card">
+    <div id="caughtSticker" style="width:120px;height:120px;margin:0 auto"></div>
+    <h2>산타를 잡았다!</h2>
+    <p>스티커판에 산타 스티커가 붙었어요 🎉</p>
+    <button class="btn" onclick="closeModal('caught'); openBoard();">스티커판 보기</button>
+  </div>
+</div>
+
+<!-- 스티커판 -->
+<div id="boardModal" class="modal">
+  <div class="card">
+    <h2>📋 내 스티커판</h2>
+    <p id="boardCount"></p>
+    <div class="board" id="board"></div>
+    <button class="btn" onclick="closeModal('boardModal')">닫기</button>
+    <div style="margin-top:12px"><a href="#" onclick="resetDemo();return false;" style="font-size:12px;color:#999">예시 초기화</a></div>
+  </div>
+</div>
+
+<!-- ===== AR 장면 ===== -->
+<a-scene embedded
+  vr-mode-ui="enabled: false"
+  renderer="logarithmicDepthBuffer: true; antialias: true; alpha: true"
+  arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono;"
+  cursor="rayOrigin: mouse; fuse: false"
+  raycaster="objects: .clickable">
+
+  <a-entity light="type: ambient; intensity: 0.75"></a-entity>
+  <a-entity light="type: directional; intensity: 0.7" position="1 3 2"></a-entity>
+
+  <a-marker id="santaMarker" type="pattern" url="santa.patt" emitevents="true" smooth="true" smoothCount="5">
+    <!-- 바닥 그림자 -->
+    <a-circle radius="0.45" rotation="-90 0 0" position="0 0.01 0" color="#000" opacity="0.25"></a-circle>
+
+    <!-- 산타 (전체가 둥실둥실) -->
+    <a-entity id="santa" class="clickable"
+      animation__bob="property: position; from: 0 0 0; to: 0 0.12 0; dir: alternate; loop: true; dur: 700; easing: easeInOutSine"
+      animation__turn="property: rotation; from: 0 -25 0; to: 0 25 0; dir: alternate; loop: true; dur: 1800; easing: easeInOutSine">
+
+      <!-- 히트박스 (터치 잘 되도록 넉넉하게, 투명) -->
+      <a-box class="clickable" width="1.1" height="1.8" depth="1" position="0 0.85 0" material="opacity: 0; transparent: true"></a-box>
+
+      <!-- 발 -->
+      <a-sphere radius="0.11" scale="1 0.6 1.5" position="-0.16 0.07 0.05" color="#2b2b2b"></a-sphere>
+      <a-sphere radius="0.11" scale="1 0.6 1.5" position="0.16 0.07 0.05" color="#2b2b2b"></a-sphere>
+
+      <!-- 몸통 -->
+      <a-sphere radius="0.42" scale="1 1.05 0.95" position="0 0.52 0" color="#d62828"></a-sphere>
+      <a-cylinder radius="0.38" height="0.08" position="0 0.17 0" color="#ffffff"></a-cylinder>
+      <!-- 벨트 + 버클 -->
+      <a-cylinder radius="0.43" height="0.09" position="0 0.47 0" color="#222"></a-cylinder>
+      <a-box width="0.15" height="0.12" depth="0.04" position="0 0.47 0.42" color="#f4c430"></a-box>
+      <!-- 단추 -->
+      <a-sphere radius="0.035" position="0 0.66 0.4" color="#fff"></a-sphere>
+      <a-sphere radius="0.035" position="0 0.78 0.34" color="#fff"></a-sphere>
+
+      <!-- 왼팔 (고정) -->
+      <a-entity position="-0.38 0.72 0" rotation="0 0 30">
+        <a-cylinder radius="0.08" height="0.38" position="0 -0.17 0" color="#d62828"></a-cylinder>
+        <a-sphere radius="0.09" position="0 -0.38 0" color="#1d6b45"></a-sphere>
+      </a-entity>
+      <!-- 오른팔 (손 흔들기) -->
+      <a-entity position="0.38 0.78 0"
+        animation__wave="property: rotation; from: 0 0 120; to: 0 0 160; dir: alternate; loop: true; dur: 350; easing: easeInOutSine">
+        <a-cylinder radius="0.08" height="0.38" position="0 -0.17 0" color="#d62828"></a-cylinder>
+        <a-sphere radius="0.09" position="0 -0.38 0" color="#1d6b45"></a-sphere>
+      </a-entity>
+
+      <!-- 머리 -->
+      <a-sphere radius="0.27" position="0 1.08 0" color="#f7cfae"></a-sphere>
+      <!-- 볼 -->
+      <a-sphere radius="0.05" position="-0.15 1.04 0.21" color="#f28b82"></a-sphere>
+      <a-sphere radius="0.05" position="0.15 1.04 0.21" color="#f28b82"></a-sphere>
+      <!-- 눈 -->
+      <a-sphere radius="0.035" position="-0.09 1.14 0.24" color="#222"></a-sphere>
+      <a-sphere radius="0.035" position="0.09 1.14 0.24" color="#222"></a-sphere>
+      <!-- 코 -->
+      <a-sphere radius="0.055" position="0 1.07 0.27" color="#e8746a"></a-sphere>
+      <!-- 수염 -->
+      <a-sphere radius="0.24" scale="1.05 0.85 0.7" position="0 0.92 0.12" color="#ffffff"></a-sphere>
+      <a-sphere radius="0.08" scale="1.4 0.6 0.8" position="-0.07 1.0 0.26" color="#ffffff"></a-sphere>
+      <a-sphere radius="0.08" scale="1.4 0.6 0.8" position="0.07 1.0 0.26" color="#ffffff"></a-sphere>
+
+      <!-- 모자 -->
+      <a-torus radius="0.25" radius-tubular="0.055" rotation="90 0 0" position="0 1.25 0" color="#ffffff"></a-torus>
+      <a-entity position="0 1.27 0" rotation="0 0 -18">
+        <a-cone radius-bottom="0.25" radius-top="0.03" height="0.45" position="0 0.22 0" color="#d62828"></a-cone>
+        <a-sphere radius="0.07" position="0 0.46 0" color="#ffffff"></a-sphere>
+      </a-entity>
+    </a-entity>
+
+    <!-- 반짝이 -->
+    <a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear">
+      <a-octahedron radius="0.05" position="0.7 1.3 0" color="#ffe066"></a-octahedron>
+      <a-octahedron radius="0.04" position="-0.7 0.9 0.2" color="#ffe066"></a-octahedron>
+      <a-octahedron radius="0.035" position="0.1 1.7 -0.5" color="#ffffff"></a-octahedron>
+    </a-entity>
+  </a-marker>
+
+  <a-entity camera></a-entity>
+</a-scene>
+
+<script>
+// ===== 아이템 (예시에서는 산타만 잡을 수 있음) =====
+const ITEMS = [
+  { id: 'tree',     name: '트리',     ico: '🎄' },
+  { id: 'gift',     name: '선물상자', ico: '🎁' },
+  { id: 'snowman',  name: '눈사람',   ico: '⛄' },
+  { id: 'rudolph1', name: '루돌프1',  ico: '🦌' },
+  { id: 'rudolph2', name: '루돌프2',  ico: '🦌' },
+  { id: 'sleigh',   name: '썰매',     ico: '🛷' },
+  { id: 'santa',    name: '산타',     ico: '🎅' },
+  { id: 'star',     name: '황금별',   ico: '⭐' },
+];
+const KEY = 'xmas_ar_demo';
+
+// 오리지널 산타 스티커 (SVG)
+const SANTA_SVG = `
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="50" cy="50" r="48" fill="#fff" stroke="#d62828" stroke-width="4"/>
+  <path d="M22 44 Q50 4 80 30 L74 44 Z" fill="#d62828"/>
+  <circle cx="82" cy="28" r="7" fill="#fff" stroke="#eee"/>
+  <rect x="20" y="40" width="60" height="11" rx="5.5" fill="#fff" stroke="#eee"/>
+  <circle cx="50" cy="60" r="17" fill="#f7cfae"/>
+  <circle cx="43" cy="57" r="2.6" fill="#222"/><circle cx="57" cy="57" r="2.6" fill="#222"/>
+  <circle cx="38" cy="63" r="3.5" fill="#f28b82"/><circle cx="62" cy="63" r="3.5" fill="#f28b82"/>
+  <path d="M30 64 Q50 100 70 64 Q60 72 50 70 Q40 72 30 64 Z" fill="#fff" stroke="#eee"/>
+  <circle cx="50" cy="63" r="4" fill="#e8746a"/>
+</svg>`;
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function openModal(id) {
+  const m = document.getElementById(id);
+  m.classList.add('show');
+  const c = m.querySelector('.card'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+}
+
+function openBoard() {
+  const got = load();
+  const board = document.getElementById('board');
+  board.innerHTML = ITEMS.map(it => {
+    const has = !!got[it.id];
+    const inner = has && it.id === 'santa' ? SANTA_SVG : `<span class="ico">${it.ico}</span>`;
+    return `<div class="slot ${has ? 'got' : ''}">${inner}<span>${has ? it.name : '?'}</span></div>`;
+  }).join('');
+  const n = ITEMS.filter(it => got[it.id]).length;
+  document.getElementById('boardCount').textContent = `${n} / ${ITEMS.length}개 모았어요`;
+  openModal('boardModal');
+}
+document.getElementById('boardBtn').onclick = openBoard;
+
+function resetDemo() {
+  save({});
+  const santa = document.getElementById('santa');
+  santa.setAttribute('scale', '1 1 1');
+  santa.setAttribute('visible', true);
+  caughtNow = false;
+  openBoard();
+}
+
+// ===== 마커 인식 =====
+const statusBox = document.getElementById('status');
+const statusText = document.getElementById('statusText');
+const catchBtn = document.getElementById('catchBtn');
+let caughtNow = false;
+
+const marker = document.getElementById('santaMarker');
+marker.addEventListener('markerFound', () => {
+  if (caughtNow) return;
+  statusBox.classList.add('found');
+  statusText.textContent = '🎅 산타 발견! 터치해서 잡아요';
+  catchBtn.style.display = 'block';
+});
+marker.addEventListener('markerLost', () => {
+  statusBox.classList.remove('found');
+  statusText.textContent = caughtNow ? '✅ 잡기 완료!' : '📷 마커 카드를 비춰 주세요';
+  catchBtn.style.display = 'none';
+});
+
+// ===== 잡기 =====
+function catchSanta() {
+  if (caughtNow) return;
+  caughtNow = true;
+  catchBtn.style.display = 'none';
+  statusText.textContent = '✨ 잡는 중...';
+  if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+
+  const santa = document.getElementById('santa');
+  santa.removeAttribute('animation__bob');
+  santa.setAttribute('animation__spin', 'property: rotation; to: 0 1080 0; dur: 900; easing: easeInCubic');
+  santa.setAttribute('animation__shrink', 'property: scale; to: 0.01 0.01 0.01; dur: 900; easing: easeInBack');
+
+  setTimeout(() => {
+    santa.setAttribute('visible', false);
+    const got = load(); got.santa = Date.now(); save(got);
+    document.getElementById('caughtSticker').innerHTML = SANTA_SVG;
+    statusText.textContent = '✅ 잡기 완료!';
+    openModal('caught');
+  }, 950);
+}
+catchBtn.onclick = catchSanta;
+document.getElementById('santa').addEventListener('click', catchSanta);
+
+// 이미 잡았던 경우
+if (load().santa) {
+  document.getElementById('santa').setAttribute('visible', false);
+  caughtNow = true;
+  statusText.textContent = '✅ 산타는 이미 잡았어요 (스티커판에서 초기화 가능)';
+}
+</script>
+</body>
+</html>
