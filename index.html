@@ -422,7 +422,7 @@ async function startAR() {
     const url = URL.createObjectURL(new Blob([PATT[item.id]], {type: 'text/plain'}));
     return `
     <a-marker id="m-${item.id}" data-item="${item.id}" type="pattern" url="${url}" emitevents="true" smooth="true" smoothCount="5">
-      <a-entity position="0 0 0" scale="0.55 0.55 0.55">
+      <a-entity position="0 0 0" scale="1.6 1.6 1.6">
         <a-circle radius="0.6" rotation="-90 0 0" position="0 0.005 0" color="#000" opacity="0.22"></a-circle>
         <a-entity class="model clickable" data-item="${item.id}"
           animation__bob="property: position; from: 0 0 0; to: 0 0.1 0; dir: alternate; loop: true; dur: 700; easing: easeInOutSine"
@@ -525,7 +525,7 @@ async function startAR() {
   setInterval(() => {
     const v = document.getElementById('arjs-video') || document.querySelector('body > video');
     const dbg = document.getElementById('arDebug');
-    if (v && dbg && v.videoWidth) dbg.textContent = 'v11 · cam ' + v.videoWidth + '×' + v.videoHeight + ' · screen ' + document.documentElement.clientWidth + '×' + document.documentElement.clientHeight;
+    if (v && dbg && v.videoWidth) dbg.textContent = 'v12 · cam ' + v.videoWidth + '×' + v.videoHeight + ' · screen ' + document.documentElement.clientWidth + '×' + document.documentElement.clientHeight;
   }, 1000);
   const scene = document.querySelector('a-scene');
   const ready = () => refresh();
