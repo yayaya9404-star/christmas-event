@@ -387,6 +387,10 @@ function goHome() {
 
 async function startAR() {
   document.querySelector('main').hidden = true;
+  // 폰 화면 배율 고정: 카메라 영상이 화면보다 커져도 페이지 전체가 확대/축소되지 않게
+  let vp = document.querySelector('meta[name=viewport]');
+  if (!vp) { vp = document.createElement('meta'); vp.name = 'viewport'; document.head.appendChild(vp); }
+  vp.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
   document.body.style.background = '#000';
   document.body.insertAdjacentHTML('beforeend', `
     <style>
@@ -401,8 +405,9 @@ async function startAR() {
       @keyframes arPulse{50%{transform:scale(1.07)}}
     </style>
     <div class="ar-ui" id="arTop"><div id="arStatus">카메라를 여는 중이에요…</div></div>
+    <div id="arDebug" style="position:fixed;left:6px;bottom:4px;z-index:1001;color:#fff8;font:11px monospace;pointer-events:none"></div>
     <div class="ar-ui" id="arBottom"><button id="arCatch"></button><button id="arBack">스티커판으로</button></div>`);
-  document.body.classList.add('ar-mode');
+  document.body.classList.add('ar-mode'); window.scrollTo(0, 0);
   $('arBack').onclick = goHome;
 
   try {
@@ -516,30 +521,12 @@ async function startAR() {
   });
 
 
-  // ---- 카메라 화면을 자르지 않고 전체를 보여 줌 (영상과 3D 캔버스를 같은 상자에 맞춰 위치 어긋남 방지) ----
-  let lastFit = '';
-  function fitContain() {
+  // 진단 표시 (AR 도구의 기본 화면 배치를 그대로 사용 → 영상과 3D가 정확히 겹침)
+  setInterval(() => {
     const v = document.getElementById('arjs-video') || document.querySelector('body > video');
-    const c = document.querySelector('canvas.a-canvas');
-    if (v && c && v.videoWidth) {
-      const vw = v.videoWidth, vh = v.videoHeight, sw = innerWidth, sh = innerHeight;
-      const k = Math.min(sw / vw, sh / vh);
-      const w = Math.round(vw * k), h = Math.round(vh * k);
-      const left = Math.round((sw - w) / 2), top = Math.round((sh - h) / 2);
-      const key = [w, h, left, top].join(',');
-      if (key !== lastFit || v.style.width !== w + 'px' || c.style.width !== w + 'px') {
-        for (const el of [v, c]) {
-          el.style.position = 'fixed'; el.style.left = '0'; el.style.top = '0';
-          el.style.width = w + 'px'; el.style.height = h + 'px';
-          el.style.marginLeft = left + 'px'; el.style.marginTop = top + 'px';
-          el.style.objectFit = 'fill';
-        }
-        lastFit = key;
-      }
-    }
-    requestAnimationFrame(fitContain);
-  }
-  requestAnimationFrame(fitContain);
+    const dbg = document.getElementById('arDebug');
+    if (v && dbg && v.videoWidth) dbg.textContent = 'v11 · cam ' + v.videoWidth + '×' + v.videoHeight + ' · screen ' + document.documentElement.clientWidth + '×' + document.documentElement.clientHeight;
+  }, 1000);
   const scene = document.querySelector('a-scene');
   const ready = () => refresh();
   if (scene.hasLoaded) ready(); else scene.addEventListener('loaded', ready);
