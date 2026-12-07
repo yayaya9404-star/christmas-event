@@ -76,6 +76,7 @@ form{display:flex;gap:8px} input{width:100%;min-width:0;padding:10px;border:1px 
 .done-actions button{border-radius:999px;padding:12px 20px;font-size:15px;font-weight:800;border:0}
 .done-actions .ghost{background:transparent;color:#f3d27a;border:1.5px solid rgba(243,210,122,.7)}
 .done-actions .goldbtn{background:linear-gradient(180deg,#f6dc8f,#d4a64a);color:#173d2b;box-shadow:0 4px 14px rgba(212,166,74,.35)}
+.scene{width:min(100%,calc((100vh - 172px) * 9 / 16));width:min(100%,calc((100svh - 172px) * 9 / 16));margin-left:auto;margin-right:auto}
 .login-msg{margin:10px 0 0!important;min-height:1.4em;color:#a83239;font-size:14px;line-height:1.5}
 .confirm-q{text-align:center;font-size:22px;margin:6px 0 4px!important}
 .bubble.shout{text-align:center;font-size:clamp(22px,7vw,32px);color:#a83239;letter-spacing:-.5px}
@@ -473,7 +474,8 @@ const MODELS = {
   map: `
     <a-entity position="0 0.06 0" rotation="-12 0 0">
       <!-- 펼친 보물지도 두루마리 (양피지 그림 + 나무 손잡이) -->
-      <a-plane width="0.96" height="0.68" position="0 0.42 0" side="double" material="src: url(__MAPTEX__); roughness: 1; metalness: 0"></a-plane>
+      <a-plane width="0.96" height="0.68" position="0 0.42 0.003" material="src: #maptex; roughness: 1; metalness: 0"></a-plane>
+      <a-plane width="0.96" height="0.68" position="0 0.42 -0.003" rotation="0 180 0" material="src: #maptex; roughness: 1; metalness: 0"></a-plane>
       <a-cylinder radius="0.055" height="0.74" position="-0.5 0.42 0.01" color="#e2c58c" material="roughness: 0.9"></a-cylinder>
       <a-cylinder radius="0.055" height="0.74" position="0.5 0.42 0.01" color="#e2c58c" material="roughness: 0.9"></a-cylinder>
       <a-cylinder radius="0.03" height="0.1" position="-0.5 0.83 0.01" color="#6b3e1f"></a-cylinder>
@@ -493,19 +495,19 @@ const MODELS = {
   lantern: `
     <a-entity animation__sway="property: rotation; from: 0 0 -6; to: 0 0 6; dir: alternate; loop: true; dur: 900; easing: easeInOutSine">
       <!-- 손에 드는 랜턴 (직접 만든 모델) -->
-      <a-cylinder radius="0.24" height="0.07" position="0 0.035 0" color="#2f2f33" material="metalness: 0.6; roughness: 0.4"></a-cylinder>
+      <a-cylinder radius="0.24" height="0.07" position="0 0.035 0" color="#7a4a2a" material="metalness: 0.6; roughness: 0.4"></a-cylinder>
       <a-cylinder radius="0.19" height="0.46" position="0 0.3 0" color="#ffe9a8" material="opacity: 0.45; transparent: true; emissive: #ffcc55; emissiveIntensity: 0.5"></a-cylinder>
-      <a-box width="0.035" height="0.48" depth="0.035" position="0.19 0.3 0" color="#2f2f33"></a-box>
-      <a-box width="0.035" height="0.48" depth="0.035" position="-0.19 0.3 0" color="#2f2f33"></a-box>
-      <a-box width="0.035" height="0.48" depth="0.035" position="0 0.3 0.19" color="#2f2f33"></a-box>
-      <a-box width="0.035" height="0.48" depth="0.035" position="0 0.3 -0.19" color="#2f2f33"></a-box>
-      <a-torus radius="0.19" radius-tubular="0.018" rotation="90 0 0" position="0 0.3 0" color="#2f2f33"></a-torus>
+      <a-box width="0.035" height="0.48" depth="0.035" position="0.19 0.3 0" color="#7a4a2a"></a-box>
+      <a-box width="0.035" height="0.48" depth="0.035" position="-0.19 0.3 0" color="#7a4a2a"></a-box>
+      <a-box width="0.035" height="0.48" depth="0.035" position="0 0.3 0.19" color="#7a4a2a"></a-box>
+      <a-box width="0.035" height="0.48" depth="0.035" position="0 0.3 -0.19" color="#7a4a2a"></a-box>
+      <a-torus radius="0.19" radius-tubular="0.018" rotation="90 0 0" position="0 0.3 0" color="#7a4a2a"></a-torus>
       <a-cylinder radius="0.05" height="0.15" position="0 0.145 0" color="#fff4dc"></a-cylinder>
       <a-sphere radius="0.045" scale="1 1.8 1" position="0 0.28 0" color="#ffb347" material="emissive: #ff9a1f; emissiveIntensity: 1"
         animation__flicker="property: scale; from: 0.9 1.6 0.9; to: 1.1 2.0 1.1; dir: alternate; loop: true; dur: 160; easing: easeInOutSine"></a-sphere>
-      <a-cone radius-bottom="0.26" radius-top="0.07" height="0.17" position="0 0.615 0" color="#2f2f33" material="metalness: 0.6; roughness: 0.4"></a-cone>
-      <a-cylinder radius="0.07" height="0.06" position="0 0.73 0" color="#2f2f33"></a-cylinder>
-      <a-torus radius="0.13" radius-tubular="0.022" position="0 0.88 0" color="#2f2f33" material="metalness: 0.6; roughness: 0.4"></a-torus>
+      <a-cone radius-bottom="0.26" radius-top="0.07" height="0.17" position="0 0.615 0" color="#7a4a2a" material="metalness: 0.6; roughness: 0.4"></a-cone>
+      <a-cylinder radius="0.07" height="0.06" position="0 0.73 0" color="#7a4a2a"></a-cylinder>
+      <a-torus radius="0.13" radius-tubular="0.022" position="0 0.88 0" color="#7a4a2a" material="metalness: 0.6; roughness: 0.4"></a-torus>
       <a-torus radius="0.06" radius-tubular="0.025" rotation="0 0 35" position="-0.07 0.71 0.07" color="#d62828"></a-torus>
       <a-torus radius="0.06" radius-tubular="0.025" rotation="0 0 -35" position="0.07 0.71 0.07" color="#d62828"></a-torus>
       <a-sphere radius="0.03" position="0 0.7 0.08" color="#d62828"></a-sphere>
@@ -590,6 +592,7 @@ async function startAR() {
       renderer="logarithmicDepthBuffer: true; antialias: true; alpha: true"
       arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5"
       cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .clickable">
+      <a-assets><img id="maptex" src="${mapUrl}"></a-assets>
       <a-entity light="type: ambient; intensity: 0.8"></a-entity>
       <a-entity light="type: directional; intensity: 0.7" position="1 3 2"></a-entity>
       ${markersHtml}
@@ -686,7 +689,7 @@ async function startAR() {
   setInterval(() => {
     const v = document.getElementById('arjs-video') || document.querySelector('body > video');
     const dbg = document.getElementById('arDebug');
-    if (v && dbg && v.videoWidth) dbg.textContent = 'v24 · cam ' + v.videoWidth + '×' + v.videoHeight + ' · screen ' + document.documentElement.clientWidth + '×' + document.documentElement.clientHeight;
+    if (v && dbg && v.videoWidth) dbg.textContent = 'v26 · cam ' + v.videoWidth + '×' + v.videoHeight + ' · screen ' + document.documentElement.clientWidth + '×' + document.documentElement.clientHeight;
   }, 1000);
   const scene = document.querySelector('a-scene');
   const ready = () => refresh();
