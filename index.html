@@ -528,7 +528,125 @@ function goHome() {
   location.replace(location.pathname + location.search);
 }
 
+function cameraFrameSize(videoWidth, videoHeight, viewportWidth, viewportHeight) {
+  const scale = Math.min(viewportWidth / videoWidth, viewportHeight / videoHeight);
+  const width = Math.round(videoWidth * scale);
+  const height = Math.round(videoHeight * scale);
+  return {width, height, left: (viewportWidth - width) / 2, top: (viewportHeight - height) / 2};
+}
+
+async function configureSamsungTrack(track) {
+  const caps = track.getCapabilities?.() || {};
+  const controls = [];
+  if (Number.isFinite(caps.zoom?.min) && Number.isFinite(caps.zoom?.max)) {
+    controls.push({zoom: Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1))});
+  }
+  if (caps.focusMode?.includes('continuous')) controls.push({focusMode: 'continuous'});
+  if (!controls.length) return;
+  const constraints = track.getConstraints?.() || {};
+  const {advanced = [], ...base} = constraints;
+  await track.applyConstraints({...base, advanced: [...advanced, ...controls]});
+}
+
+const SAMSUNG_LENS_KEY = 'santa:samsung-rear-camera';
+
+function savedSamsungLens() {
+  try { return sessionStorage.getItem(SAMSUNG_LENS_KEY); } catch { return null; }
+}
+
+function prepareSamsungCapture() {
+  const devices = navigator.mediaDevices;
+  if (typeof devices?.getUserMedia !== 'function') return;
+  const original = devices.getUserMedia;
+  const request = original.bind(devices);
+  const saved = savedSamsungLens();
+  if (!saved || !devices.getSupportedConstraints?.().deviceId) return;
+  devices.getUserMedia = async function selectARCamera(constraints) {
+    // The next webcam request belongs to the AR scene we are about to mount.
+    devices.getUserMedia = original;
+    const initial = constraints.video && typeof constraints.video === 'object' ? constraints.video : {};
+    const {facingMode, deviceId, ...lensConstraints} = initial;
+    try {
+      return await request({...constraints, video: {...lensConstraints, deviceId: {exact: saved}}});
+    } catch (error) {
+      if (!['NotFoundError', 'OverconstrainedError', 'NotReadableError'].includes(error.name)) throw error;
+      try { sessionStorage.removeItem(SAMSUNG_LENS_KEY); } catch {}
+      return request(constraints);
+    }
+  };
+}
+
+function useSamsungPreview(scene) {
+  let sourceVideo;
+  let activeTrack;
+  const switchButton = $('arSwitchCamera');
+
+  function resizePreview() {
+    if (!sourceVideo?.videoWidth || !sourceVideo.videoHeight) return;
+    const viewport = window.visualViewport;
+    const width = viewport?.width || window.innerWidth;
+    const height = viewport?.height || window.innerHeight;
+    if (!width || !height) return;
+    const frame = cameraFrameSize(sourceVideo.videoWidth, sourceVideo.videoHeight, width, height);
+    for (const [key, value] of Object.entries(frame)) {
+      document.body.style.setProperty('--ar-feed-' + key, value + 'px');
+    }
+    document.body.classList.add('ar-feed-ready');
+  }
+
+  async function offerRearLensSwitch(track) {
+    const currentId = track.getSettings?.().deviceId;
+    if (!currentId || typeof navigator.mediaDevices?.enumerateDevices !== 'function') return;
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const alternatives = devices.filter(device => device.kind === 'videoinput' &&
+      device.deviceId && device.deviceId !== currentId &&
+      /back|rear|environment|후면/i.test(device.label || '') &&
+      !/front|user|전면/i.test(device.label || ''));
+    const rear = devices.filter(device => device.kind === 'videoinput' &&
+      (device.deviceId === currentId || alternatives.some(other => other.deviceId === device.deviceId)));
+    if (rear.length < 2) return;
+    switchButton.hidden = false;
+    switchButton.onclick = () => {
+      const next = rear[(rear.findIndex(device => device.deviceId === currentId) + 1) % rear.length];
+      try {
+        sessionStorage.setItem(SAMSUNG_LENS_KEY, next.deviceId);
+        location.reload();
+      } catch {}
+    };
+  }
+
+  function inspectVideo() {
+    const video = document.getElementById('arjs-video');
+    if (!video) return;
+    if (video !== sourceVideo) {
+      sourceVideo?.removeEventListener('loadedmetadata', resizePreview);
+      sourceVideo?.removeEventListener('resize', resizePreview);
+      sourceVideo = video;
+      video.addEventListener('loadedmetadata', resizePreview);
+      video.addEventListener('resize', resizePreview);
+    }
+    resizePreview();
+    const track = video.srcObject?.getVideoTracks?.()[0];
+    if (track && track !== activeTrack) {
+      activeTrack = track;
+      configureSamsungTrack(track).catch(() => {});
+      offerRearLensSwitch(track).catch(() => {});
+    }
+  }
+
+  window.addEventListener('resize', resizePreview);
+  window.visualViewport?.addEventListener('resize', resizePreview);
+  window.addEventListener('arjs-video-loaded', inspectVideo);
+  scene.addEventListener('renderstart', inspectVideo);
+  const observer = new MutationObserver(inspectVideo);
+  observer.observe(document.body, {childList: true});
+  const startup = setInterval(inspectVideo, 250);
+  window.addEventListener('pagehide', () => { observer.disconnect(); clearInterval(startup); }, {once: true});
+  inspectVideo();
+}
+
 async function startAR() {
+  const samsungInternet = /SamsungBrowser\//i.test(navigator.userAgent);
   document.querySelector('main').hidden = true;
   // 폰 화면 배율 고정: 카메라 영상이 화면보다 커져도 페이지 전체가 확대/축소되지 않게
   let vp = document.querySelector('meta[name=viewport]');
@@ -538,6 +656,21 @@ async function startAR() {
   document.body.insertAdjacentHTML('beforeend', `
     <style>
       body.ar-mode{margin:0;overflow:hidden}
+      body.ar-samsung.ar-feed-ready > #arjs-video,
+      body.ar-samsung.ar-feed-ready .a-canvas {
+        position:fixed!important;
+        width:var(--ar-feed-width)!important;
+        height:var(--ar-feed-height)!important;
+        left:var(--ar-feed-left)!important;
+        top:var(--ar-feed-top)!important;
+        right:auto!important;bottom:auto!important;margin:0!important;
+        max-width:none!important;max-height:none!important;
+        transform:none!important;
+      }
+      body.ar-samsung.ar-feed-ready > #arjs-video{object-fit:fill;z-index:0!important}
+      body.ar-samsung.ar-feed-ready > a-scene{position:fixed;inset:0;z-index:1}
+      #arSwitchCamera{background:#fff;color:#18344c;font-size:13px;padding:9px 15px}
+
       .ar-ui{position:fixed;left:0;right:0;z-index:1000;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
       .ar-ui *{pointer-events:auto}
       #arTop{top:14px} #arBottom{bottom:22px}
@@ -549,7 +682,7 @@ async function startAR() {
     </style>
     <div class="ar-ui" id="arTop"><div id="arStatus">카메라를 여는 중이에요…</div></div>
     <div id="arDebug" style="position:fixed;left:6px;bottom:4px;z-index:1001;color:#fff8;font:11px monospace;pointer-events:none"></div>
-    <div class="ar-ui" id="arBottom"><button id="arCatch"></button><button id="arBack">스티커판으로</button></div>
+    <div class="ar-ui" id="arBottom"><button id="arCatch"></button><button id="arSwitchCamera" hidden>카메라 바꾸기</button><button id="arBack">스티커판으로</button></div>
     <div style="position:fixed;right:6px;bottom:4px;z-index:1001;color:#fff9;font:10px sans-serif;pointer-events:none">3D assets by WillowBoxArt · KayKit</div>`);
   document.body.classList.add('ar-mode'); window.scrollTo(0, 0);
   $('arBack').onclick = goHome;
@@ -587,6 +720,10 @@ async function startAR() {
     </a-marker>`;
   }).join('');
 
+  if (samsungInternet) {
+    document.body.classList.add('ar-samsung');
+    prepareSamsungCapture();
+  }
   document.body.insertAdjacentHTML('beforeend', `
     <a-scene embedded vr-mode-ui="enabled: false"
       renderer="logarithmicDepthBuffer: true; antialias: true; alpha: true"
@@ -599,6 +736,8 @@ async function startAR() {
       <a-entity camera></a-entity>
     </a-scene>`);
 
+  const scene = document.querySelector('a-scene');
+  if (samsungInternet) useSamsungPreview(scene);
   const visible = [];          // 지금 화면에 보이는 마커들 (마지막에 찾은 것이 우선)
   let busy = false;
 
@@ -689,9 +828,8 @@ async function startAR() {
   setInterval(() => {
     const v = document.getElementById('arjs-video') || document.querySelector('body > video');
     const dbg = document.getElementById('arDebug');
-    if (v && dbg && v.videoWidth) dbg.textContent = 'v27 · cam ' + v.videoWidth + '×' + v.videoHeight + ' · screen ' + document.documentElement.clientWidth + '×' + document.documentElement.clientHeight;
+    if (v && dbg && v.videoWidth) dbg.textContent = 'v27c · cam ' + v.videoWidth + '×' + v.videoHeight + ' · screen ' + document.documentElement.clientWidth + '×' + document.documentElement.clientHeight;
   }, 1000);
-  const scene = document.querySelector('a-scene');
   const ready = () => refresh();
   if (scene.hasLoaded) ready(); else scene.addEventListener('loaded', ready);
   window.addEventListener('camera-error', () => {
